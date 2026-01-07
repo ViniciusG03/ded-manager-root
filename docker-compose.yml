@@ -1,0 +1,67 @@
+version: "3.8"
+
+services:
+  # Banco de Dados
+  db:
+    image: postgres:15-alpine
+    container_name: ded_db
+    restart: always
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - ded-network
+
+  # Backend (Java Spring Boot)
+  backend:
+    build: ./backend
+    container_name: ded_backend
+    restart: always
+    ports:
+      - "8080:8080"
+    environment:
+      # Usa as mesmas variáveis do banco para garantir conexão
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      JAVA_OPTS: "-Xmx512m -Xms256m"
+    depends_on:
+      - db
+    networks:
+      - ded-network
+
+  # Frontend (Next.js)
+  frontend:
+    build: ./frontend
+    container_name: ded_frontend
+    restart: always
+    ports:
+      - "3000:3000"
+    networks:
+      - ded-network
+
+  # Proxy Reverso (Nginx)
+  nginx:
+    image: nginx:alpine
+    container_name: ded_nginx
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./docker/nginx/conf.d:/etc/nginx/conf.d
+    depends_on:
+      - backend
+      - frontend
+    networks:
+      - ded-network
+
+volumes:
+  postgres_data:
+
+networks:
+  ded-network:
+    driver: bridge
